@@ -2,18 +2,25 @@
 
 :root {
   --bg: #ffffff;
-  --page-bg: #fafafc;
+  --page-bg: #fafafa;
   --text: #333333;
   --text-strong: #000000;
   --text-muted: #666666;
   --text-faint: #888888;
   --text-fainter: #aaaaaa;
-  --border: #dadada;
+  --border: #e6e6e6;
   --hairline: rgba(0, 0, 0, 0.05);
   --rule: #dddddd;
-  --link: rgb(10, 132, 255);
-  --link-visited: rgb(175, 82, 222);
-  --link-active-bg: rgba(10, 132, 255, 0.15);
+  /* Links are purple (a nod to Obsidian) and invert to black like the
+     home/now pages on hover. */
+  --link: #5b3cc4;
+  --link-underline: rgba(91, 60, 196, 0.5);
+  --link-visited: #7d6aa8;
+  --link-visited-underline: rgba(125, 106, 168, 0.35);
+  --link-hover-fg: #ffffff;
+  --link-hover-bg: #000000;
+  --link-active-bg: rgba(91, 60, 196, 0.12);
+  --link-unresolved: #999999;
   --hover-bg: rgba(0, 0, 0, 0.05);
   --press-bg: rgba(0, 0, 0, 0.1);
   --shadow: rgba(0, 0, 0, 0.1);
@@ -168,7 +175,8 @@ button {
 }
 
 .pane.is-hover-destination .pane-spine {
-  color: var(--link);
+  color: var(--link-hover-fg);
+  background: var(--link-hover-bg);
 }
 
 /* ---------- note typography ---------- */
@@ -301,29 +309,57 @@ button {
 
 .note a {
   color: var(--link);
-  text-decoration: none;
-}
-
-.note a:hover {
+  font-weight: 500;
   text-decoration: underline;
+  text-decoration-color: var(--link-underline);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  padding: 0.05em 0.15em;
+  margin: -0.05em -0.15em;
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .note a:visited {
   color: var(--link-visited);
+  text-decoration-color: var(--link-visited-underline);
 }
 
 .note a.is-active-link {
-  background: var(--link-active-bg);
+  background-color: var(--link-active-bg);
 }
 
+.note a:hover,
+.note a:focus-visible {
+  color: var(--link-hover-fg);
+  background-color: var(--link-hover-bg);
+  text-decoration-color: transparent;
+  outline: none;
+}
+
+.note a.external-link::after {
+  content: "↗";
+  margin-left: 0.1em;
+  font-size: 0.75em;
+  font-weight: 400;
+  vertical-align: 0.15em;
+}
+
+/* Notes that have not been written yet: visibly links, clearly not live. */
 .note a.is-unresolved,
 .note a.is-unresolved:visited {
-  color: var(--link);
-  opacity: 0.55;
+  color: var(--link-unresolved);
+  font-weight: 400;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--link-unresolved);
 }
 
 .note a.is-unresolved:hover {
-  text-decoration: none;
+  color: var(--link-unresolved);
+  background-color: transparent;
+  text-decoration-color: var(--link-unresolved);
   cursor: default;
 }
 

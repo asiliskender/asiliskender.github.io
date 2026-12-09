@@ -4,12 +4,12 @@
 //   .setMode('global')    every note and every link
 (() => {
   const COLORS = {
-    node: '#8e8e93',
-    nodeFocus: 'rgb(10, 132, 255)',
-    nodeUnresolved: '#d1d1d6',
-    nodeHover: 'rgb(10, 132, 255)',
+    node: '#8a8a8a',
+    nodeFocus: '#5b3cc4',
+    nodeUnresolved: '#d4d4d4',
+    nodeHover: '#5b3cc4',
     link: 'rgba(0, 0, 0, 0.1)',
-    linkHover: 'rgba(10, 132, 255, 0.55)',
+    linkHover: 'rgba(91, 60, 196, 0.55)',
     label: '#666666',
   };
   const FONT = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
