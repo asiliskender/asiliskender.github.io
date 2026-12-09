@@ -19,6 +19,7 @@
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
       this.onOpen = opts.onOpen || (() => {});
+      this.onMissing = opts.onMissing || (() => {});
       this.labelZoom = opts.labelZoom ?? 0.6;
       this.mode = opts.mode || 'local';
       this.focus = null;
@@ -269,26 +270,47 @@
         if (sx < -80 || sx > this.w + 80 || sy < -20 || sy > this.h + 20) continue;
         ctx.globalAlpha = dim ? 0.25 : 1;
         ctx.fillStyle = n === hover || (n.id === this.focus && this.mode !== 'global') ? '#000' : COLORS.label;
-        const full = this.meta.get(n.id).t;
-        const label = n === hover || full.length <= 32 ? full : `${full.slice(0, 30).trimEnd()}…`;
-        ctx.fillText(label, sx, sy + this.radius(n.id) * view.k + 3);
+        ctx.fillText(this._label(n), sx, sy + this.radius(n.id) * view.k + 3);
       }
       ctx.restore();
     }
 
+    // The node under a screen point: its dot (with some slack) or its label.
     _nodeAt(sx, sy) {
       const [wx, wy] = this.toWorld(sx, sy);
       let best = null;
       let bestD = Infinity;
       for (const n of this.nodes) {
-        const r = this.radius(n.id) + 4 / this.view.k;
+        const r = this.radius(n.id) + 8 / this.view.k;
         const d = (n.x - wx) ** 2 + (n.y - wy) ** 2;
         if (d < r * r && d < bestD) {
           best = n;
           bestD = d;
         }
       }
+      if (best) return best;
+
+      // Labels are drawn in screen space below each dot.
+      const showAll = this.view.k >= this.labelZoom;
+      this.ctx.save();
+      this.ctx.font = FONT;
+      for (const n of this.nodes) {
+        if (!showAll && n !== this.hover && n.id !== this.focus) continue;
+        const [nx, ny] = this.toScreen(n);
+        const top = ny + this.radius(n.id) * this.view.k + 1;
+        const half = this.ctx.measureText(this._label(n)).width / 2 + 3;
+        if (sx >= nx - half && sx <= nx + half && sy >= top && sy <= top + 15) {
+          best = n;
+          break;
+        }
+      }
+      this.ctx.restore();
       return best;
+    }
+
+    _label(n) {
+      const full = this.meta.get(n.id).t;
+      return n === this.hover || full.length <= 32 ? full : `${full.slice(0, 30).trimEnd()}…`;
     }
 
     _bindPointer() {
@@ -313,7 +335,7 @@
         const [sx, sy] = pos(e);
         const d = this.drag;
         if (d) {
-          if (Math.abs(sx - d.sx) + Math.abs(sy - d.sy) > 3) d.moved = true;
+          if (Math.abs(sx - d.sx) + Math.abs(sy - d.sy) > 6) d.moved = true;
           if (d.node) {
             const [wx, wy] = this.toWorld(sx, sy);
             d.node.x = wx;
@@ -341,7 +363,10 @@
         this.drag = null;
         if (d.node) {
           d.node.fixed = false;
-          if (!d.moved && this.meta.get(d.node.id).r) this.onOpen(d.node.id);
+          if (!d.moved) {
+            if (this.meta.get(d.node.id).r) this.onOpen(d.node.id);
+            else this.onMissing(this.meta.get(d.node.id).t);
+          }
         }
         this.reheat(0.1);
         if (e.pointerId !== undefined && c.hasPointerCapture(e.pointerId)) c.releasePointerCapture(e.pointerId);

@@ -180,6 +180,8 @@
     toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2400);
   }
 
+  const missingToast = (title) => toast(`“${title}” hasn't been written yet.`);
+
   async function openNote(slug, fromIndex, hash) {
     hidePopover();
     const list = panes();
@@ -329,7 +331,7 @@
 
     if (link.classList.contains('is-unresolved')) {
       e.preventDefault();
-      toast(`“${link.dataset.unresolved || link.textContent}” hasn't been written yet.`);
+      missingToast(link.dataset.unresolved || link.textContent);
       return;
     }
 
@@ -411,6 +413,7 @@
     const big = new window.NotesGraph(modal.querySelector('canvas'), graph.data, {
       mode,
       labelZoom: 0.5,
+      onMissing: missingToast,
       onOpen: (slug) => {
         close();
         openNote(slug, focus);
@@ -428,7 +431,10 @@
     } catch {
       return;
     }
-    graph = new window.NotesGraph(canvas, data, { onOpen: (slug) => openNote(slug, focus) });
+    graph = new window.NotesGraph(canvas, data, {
+      onOpen: (slug) => openNote(slug, focus),
+      onMissing: missingToast,
+    });
     graph.data = data;
     graph.setFocus(panes()[focus]?.dataset.slug);
 
