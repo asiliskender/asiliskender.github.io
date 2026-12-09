@@ -4,3 +4,4 @@ I didn’t actually want to add a navigation page for these notes, but to give y
 - [[what to do in AI age?]]
 - [[md is the new db]]
 - [[hand-written notes]]
+- [[AI Native Operating Systems]]
