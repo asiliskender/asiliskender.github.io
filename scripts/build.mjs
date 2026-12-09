@@ -5,6 +5,7 @@
 //
 // Usage: node scripts/build.mjs
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -414,6 +415,19 @@ fs.mkdirSync(path.join(OUT, 'notes', '_assets'), { recursive: true });
 for (const entry of STATIC_ENTRIES) {
   const src = path.join(ROOT, entry);
   if (fs.existsSync(src)) copyRecursive(src, path.join(OUT, entry));
+}
+
+// The CDN caches script.js / style.css for hours, so the hand-written pages
+// get a content hash on those references: a changed file is a new URL.
+const fileHash = (file) => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 8);
+const versioned = ['script.js', 'style.css'].filter((f) => fs.existsSync(path.join(ROOT, f)));
+for (const file of walk(OUT).filter((f) => f.endsWith('.html'))) {
+  let html = fs.readFileSync(file, 'utf8');
+  for (const name of versioned) {
+    const re = new RegExp(`((?:href|src)="(?:\\.\\./|/)?${name.replace('.', '\\.')})(?:\\?v=[^"]*)?"`, 'g');
+    html = html.replace(re, `$1?v=${fileHash(path.join(ROOT, name))}"`);
+  }
+  fs.writeFileSync(file, html);
 }
 
 for (const note of notes) {
