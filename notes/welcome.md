@@ -9,3 +9,5 @@ For this reason, there is no traditional navigation on this site. There are only
 I’ve been taking notes in a similar way for a long time, but coming across [Andy’s working notes](https://notes.andymatuschak.org) completely by chance made me think, and I decided to start something similar myself—approaches often called [work with the garage door up](https://notes.andymatuschak.org/About_these_notes?stackedNotes=zCMhncA1iSE74MKKYQS5PBZ), [learning in public](https://mister-chad.com/creativity/learning+in+public), or something along those lines.
 
 You can also see what I’m currently focused on via the [now](https://asiliskender.com/now) page.
+
+ ![[Pasted image 20261209213201.png]]

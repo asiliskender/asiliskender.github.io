@@ -5,10 +5,12 @@ node_modules/
 # Vault content that is not published (the repo is public)
 inbox/
 
-# Obsidian per-device state and plugin caches
-.obsidian/workspace*.json
-.obsidian/cache
+# Obsidian settings and plugin data (per device, may hold API tokens)
+.obsidian/
 .smart-env/
 .trash/
 
 .DS_Store
+
+# Local Claude Code config
+.claude/
