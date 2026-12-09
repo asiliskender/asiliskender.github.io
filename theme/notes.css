@@ -20,7 +20,7 @@
 
   --pane-w: 625px;
   --spine-w: 40px;
-  --right-w: 324px;
+  --right-w: 316px;
 
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji",
     "Segoe UI Emoji", "Segoe UI Symbol";
@@ -434,7 +434,7 @@ button {
 .site-right {
   flex: none;
   width: var(--right-w);
-  padding: 16px 16px 16px 24px;
+  padding: 16px;
   overflow-y: auto;
 }
 
