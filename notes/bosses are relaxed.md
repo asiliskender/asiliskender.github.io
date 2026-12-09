@@ -1,0 +1,5 @@
+I think a lot of people are anxious right now. The [[AI]] topic has been gaining momentum in terms of development on [[LLM]]s for a while. People like me who follow it relatively closely and whose work lives on a computer screen have started to get genuinely worried. It's especially concerning for people like me who rent out their time. For [[capital owners]], nothing changes — they pay to rent someone's or something's resources and have their work done by those resources. They know [[how money works]]. They replaced people with physical machines before, and now they want to do the same thing again because it's cheaper.
+
+People like us who rent out our time may need to cross to the other side of the table. It might be essential for us to be in a position where we're not the ones renting out our time, but the ones renting resources and getting work done.
+
+I think these [[Agentic AI]] developments could push everyone a little toward the entrepreneurial side. We may need to [[transform from people who solve problems to people who find problems]]. For engineers like me, this is actually a major [[mindset shift]].

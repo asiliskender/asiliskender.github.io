@@ -1,0 +1,17 @@
+{
+  "name": "asiliskender-site",
+  "private": true,
+  "type": "module",
+  "description": "Builds asiliskender.com: the static home/now pages plus the notes garden compiled from notes/*.md",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "markdown-it": "^14.1.0"
+  }
+}

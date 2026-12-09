@@ -1,0 +1,5 @@
+Bullet Journal is a type of journal. I first got introduced to it through the video below. It's a journaling method created by [[Ryder Carroll]] that's become extremely popular worldwide. The nice thing about it is that it's very flexible and can be edited to fit a person's needs.  
+
+[https://www.youtube.com/watch?v=fm15cmYU0IM](https://www.youtube.com/watch?v=fm15cmYU0IM)  
+
+I've been keeping a BuJo for a while now. I started out exactly the way it's described in that video, but over time it evolved into a simpler form for me. In my first notebooks, I combined work and personal life together, even emotions. Over time, the BuJos I kept started to revolve mostly around work, and sometimes around how I felt at work. I also felt the need for journaling about my personal life, but eventually I started writing that separately in a [[Traveler's Notebook]]. In fact, I keep that journal in a style somewhat like [[Marcus Aurelius]]'s [[Meditations]] — a format where I'm talking to myself.

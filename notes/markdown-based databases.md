@@ -1,0 +1,5 @@
+I don't know exactly what this will look like, but I'm guessing [[markdown]]-based databases are coming. Up until now, we've encountered different types of databases like [[SQL]], [[NoSQL]], and [[vector databases]]. All of them are built around some fundamental data structure. For example, relational databases — what we call SQL — work on a table basis; everything gets written into tables. Or some NoSQL databases work as document stores, where indexes made of JSONs form the database. But there's always been order in databases, because software always wants order — it loves determinism.
+
+Yet now, it feels like we begin to [[return to the notebook era]]. Natural language has rules, but the way it's used is highly disorderly. And now we have software that can understand this disorder. This disorder actually gives us the freedom to express and convey far more.
+
+I don't know what a markdown-based database is or what it will look like exactly, but I'm certain that at its core there will be natural language and "[[old-school information transfer]]."

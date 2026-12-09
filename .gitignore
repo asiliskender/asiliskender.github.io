@@ -1,0 +1,14 @@
+# Build output and dependencies
+_site/
+node_modules/
+
+# Vault content that is not published (the repo is public)
+inbox/
+
+# Obsidian per-device state and plugin caches
+.obsidian/workspace*.json
+.obsidian/cache
+.smart-env/
+.trash/
+
+.DS_Store
