@@ -1,6 +1,10 @@
-// Stacked-pane navigation for the notes: clicking a note link opens it as a
-// new pane to the right, earlier panes collapse into vertical spines, the URL
-// and graph follow the active note, and back/forward restore the stack.
+// Stacked-note navigation.
+//  - Clicking a note link opens the note as a new column to the right of the
+//    note that contains the link; columns after it are closed.
+//  - Columns that scroll out of view collapse to a vertical title (spine).
+//  - The whole stack lives in the URL: /notes/<first>?stackedNotes=<a>&stackedNotes=<b>
+//  - Hovering a link shows a preview of the note (or highlights it if it is
+//    already open). The graph follows the most recently opened note.
 (() => {
   const site = document.querySelector('.site');
   const stack = document.querySelector('.stack');
@@ -9,16 +13,17 @@
 
   const BASE = site.dataset.base || '/notes';
   const SITE_NAME = site.dataset.siteName || '';
-  const PANE_W = 700;
-  const SPINE_W = 36;
-  const mobile = window.matchMedia('(max-width: 750px)');
+  const PANE_W = 625;
+  const SPINE_W = 40;
+  const PARAM = 'stackedNotes';
+  const mobile = window.matchMedia('(max-width: 800px)');
 
-  const cache = new Map(); // slug -> <article class="pane"> template
+  const cache = new Map(); // slug -> Promise<template .pane element>
   const panes = () => [...inner.querySelectorAll('.pane')];
-  let active = 0;
+  let focus = 0; // the column the graph follows
   let graph = null;
 
-  // ---------- helpers ----------
+  // ---------- URL <-> stack ----------
 
   function slugFromUrl(href) {
     let url;
@@ -32,10 +37,132 @@
     return m ? m[1] : null;
   }
 
+  // Slugs contain "+", which URLSearchParams would turn into spaces, so the
+  // query string is split by hand.
+  function stackFromLocation() {
+    const first = slugFromUrl(location.href);
+    const rest = location.search
+      .slice(1)
+      .split('&')
+      .map((part) => part.split('='))
+      .filter(([k, v]) => k === PARAM && v)
+      .map(([, v]) => decodeURIComponent(v.replace(/%2B/gi, '+')));
+    return first ? [first, ...rest] : rest;
+  }
+
+  function urlForStack(slugs) {
+    const [first, ...rest] = slugs;
+    const query = rest.map((s) => `${PARAM}=${s}`).join('&');
+    return `${BASE}/${first}${query ? `?${query}` : ''}`;
+  }
+
+  function updateTitle() {
+    const titles = panes().map((p) => p.dataset.title);
+    if (!titles.length) return;
+    document.title = mobile.matches ? `${titles[titles.length - 1]} - ${SITE_NAME}` : titles.join(' | ');
+  }
+
+  function syncUrl(how) {
+    const list = panes();
+    const slugs = list.map((p) => p.dataset.slug);
+    const url = mobile.matches ? `${BASE}/${slugs[slugs.length - 1]}` : urlForStack(slugs);
+    updateTitle();
+    if (how === 'push') {
+      history.pushState({ stack: slugs }, '', url);
+      if (window.dataLayer) {
+        window.dataLayer.push({ event: 'virtual_page_view', page_path: `${BASE}/${slugs[slugs.length - 1]}`, page_title: document.title });
+      }
+    } else {
+      history.replaceState({ stack: slugs }, '', url + location.hash);
+    }
+  }
+
+  // ---------- loading ----------
+
+  function fetchPane(slug) {
+    if (!cache.has(slug)) {
+      const request = fetch(`${BASE}/${slug}.html`)
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.text();
+        })
+        .then((html) => {
+          const pane = new DOMParser().parseFromString(html, 'text/html').querySelector('.pane');
+          if (!pane) throw new Error('no pane');
+          return pane;
+        });
+      request.catch(() => cache.delete(slug));
+      cache.set(slug, request);
+    }
+    return cache.get(slug);
+  }
+
+  const loadPane = async (slug) => document.importNode(await fetchPane(slug), true);
+
+  // ---------- layout ----------
+
+  function layout() {
+    const list = panes();
+    const n = list.length;
+    list.forEach((p, i) => {
+      p.style.left = `${i * SPINE_W}px`;
+      p.style.right = `${-(PANE_W - SPINE_W * (n - i))}px`;
+    });
+    markActiveLinks();
+    updateObscured();
+  }
+
+  function updateObscured() {
+    if (mobile.matches) return;
+    const list = panes();
+    const box = stack.getBoundingClientRect();
+    const rects = list.map((p) => p.getBoundingClientRect());
+    list.forEach((p, i) => {
+      const r = rects[i];
+      const next = rects[i + 1];
+      const prev = rects[i - 1];
+      const visibleRight = Math.min(next ? next.left : Infinity, box.right);
+      p.classList.toggle('is-squished', visibleRight - r.left < SPINE_W + 20);
+      p.classList.toggle('is-overlay', !!prev && r.left < prev.right - 1);
+    });
+  }
+
+  // A link whose note is open in the next column is highlighted.
+  function markActiveLinks() {
+    const list = panes();
+    list.forEach((p, i) => {
+      const nextSlug = list[i + 1]?.dataset.slug;
+      p.querySelectorAll('.note a.internal-link').forEach((a) => {
+        a.classList.toggle('is-active-link', !!nextSlug && a.dataset.slug === nextSlug);
+      });
+    });
+  }
+
+  function scrollToPane(i, smooth = true) {
+    const max = stack.scrollWidth - stack.clientWidth;
+    const left = Math.max(0, Math.min(i * (PANE_W - SPINE_W), max));
+    stack.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  function scrollToEnd(smooth = true) {
+    const list = panes();
+    const last = list.length - 1;
+    // Show the newest column fully, keeping as much of the previous ones as fits.
+    const max = stack.scrollWidth - stack.clientWidth;
+    stack.scrollTo({ left: Math.max(0, Math.min(last * (PANE_W - SPINE_W), max)), behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  function setFocus(i) {
+    const list = panes();
+    focus = Math.max(0, Math.min(i, list.length - 1));
+    if (graph && list[focus]) graph.setFocus(list[focus].dataset.slug);
+  }
+
+  // ---------- opening ----------
+
   function findAnchor(pane, hash) {
     if (!hash || hash.length < 2) return null;
-    const id = decodeURIComponent(hash.slice(1));
-    return pane.querySelector(`[id="${CSS.escape(id)}"]`);
+    return pane.querySelector(`[id="${CSS.escape(decodeURIComponent(hash.slice(1)))}"]`);
   }
 
   let toastTimer;
@@ -50,89 +177,19 @@
     el.textContent = message;
     requestAnimationFrame(() => el.classList.add('is-visible'));
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2600);
+    toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2400);
   }
-
-  async function loadPane(slug) {
-    if (!cache.has(slug)) {
-      const res = await fetch(`${BASE}/${slug}.html`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-      const pane = doc.querySelector('.pane');
-      if (!pane) throw new Error('no pane');
-      cache.set(slug, pane);
-    }
-    return document.importNode(cache.get(slug), true);
-  }
-
-  // ---------- layout ----------
-
-  function layout() {
-    const list = panes();
-    const n = list.length;
-    stack.classList.toggle('has-many', n > 1);
-    list.forEach((p, i) => {
-      p.style.left = `${i * SPINE_W}px`;
-      p.style.right = `${-(PANE_W - SPINE_W * (n - i))}px`;
-    });
-    updateSquish();
-  }
-
-  function updateSquish() {
-    if (mobile.matches) return;
-    const list = panes();
-    const box = stack.getBoundingClientRect();
-    const rects = list.map((p) => p.getBoundingClientRect());
-    list.forEach((p, i) => {
-      const r = rects[i];
-      const next = rects[i + 1];
-      const prev = rects[i - 1];
-      const visibleRight = Math.min(next ? next.left : Infinity, box.right);
-      p.classList.toggle('is-squished', visibleRight - r.left < 100);
-      p.classList.toggle('is-overlay', !!prev && r.left < prev.right - 1);
-    });
-  }
-
-  function scrollToPane(i, smooth = true) {
-    const max = stack.scrollWidth - stack.clientWidth;
-    const left = Math.max(0, Math.min(i * (PANE_W - SPINE_W), max));
-    stack.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
-  }
-
-  // ---------- active note: URL, title, graph, analytics ----------
-
-  function setActive(i, how = 'push') {
-    const list = panes();
-    active = Math.max(0, Math.min(i, list.length - 1));
-    const pane = list[active];
-    if (!pane) return;
-    list.forEach((p, j) => p.classList.toggle('is-active', j === active));
-    const slug = pane.dataset.slug;
-    const title = pane.dataset.title;
-    document.title = SITE_NAME ? `${title} - ${SITE_NAME}` : title;
-
-    const state = { stack: list.map((p) => p.dataset.slug), active };
-    const url = `${BASE}/${slug}`;
-    if (how === 'push' && location.pathname !== url) {
-      history.pushState(state, '', url);
-      if (window.dataLayer) {
-        window.dataLayer.push({ event: 'virtual_page_view', page_path: url, page_title: document.title });
-      }
-    } else if (how !== 'none') {
-      history.replaceState(state, '', how === 'replace' ? url : location.href);
-    }
-    if (graph) graph.setFocus(slug);
-  }
-
-  // ---------- opening / closing ----------
 
   async function openNote(slug, fromIndex, hash) {
+    hidePopover();
     const list = panes();
     const existing = list.findIndex((p) => p.dataset.slug === slug);
 
     if (existing >= 0 && !mobile.matches) {
       scrollToPane(existing);
-      setActive(existing);
+      setFocus(existing);
+      const target = findAnchor(list[existing], hash);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -144,52 +201,115 @@
       return;
     }
 
-    if (mobile.matches) {
-      list.forEach((p) => p.remove());
-    } else {
-      list.slice(fromIndex + 1).forEach((p) => p.remove());
-    }
+    (mobile.matches ? list : list.slice(fromIndex + 1)).forEach((p) => p.remove());
     inner.appendChild(pane);
     layout();
-    const index = panes().length - 1;
-    setActive(index);
-    requestAnimationFrame(() => {
-      scrollToPane(index);
-      const target = findAnchor(pane, hash);
-      if (target) target.scrollIntoView({ block: 'start' });
-      else pane.querySelector('.pane-scroll').scrollTop = 0;
-      if (mobile.matches) window.scrollTo(0, 0);
-    });
+    syncUrl('push');
+    setFocus(panes().length - 1);
+    scrollToEnd();
+    const target = findAnchor(pane, hash);
+    if (target) target.scrollIntoView({ block: 'start' });
   }
 
-  function closePane(i) {
-    const list = panes();
-    if (list.length < 2) return;
-    list[i].remove();
-    layout();
-    const next = Math.min(i <= active ? active - 1 : active, panes().length - 1);
-    setActive(Math.max(0, next), 'replace');
-    scrollToPane(active);
-  }
-
-  async function restore(state) {
-    const slugs = state && Array.isArray(state.stack) && state.stack.length ? state.stack : [slugFromUrl(location.href)];
+  async function restore() {
+    const slugs = stackFromLocation();
     const current = panes().map((p) => p.dataset.slug);
-    if (slugs.join('\n') !== current.join('\n')) {
+    const wanted = mobile.matches ? slugs.slice(-1) : slugs;
+    if (wanted.join('\n') !== current.join('\n')) {
+      // Keep the columns that are already right, load the rest.
+      let keep = 0;
+      while (keep < current.length && current[keep] === wanted[keep]) keep++;
       let fresh;
       try {
-        fresh = await Promise.all(slugs.filter(Boolean).map(loadPane));
+        fresh = await Promise.all(wanted.slice(keep).map(loadPane));
       } catch {
-        location.reload();
-        return;
+        if (!current.length) location.reload();
+        fresh = [];
       }
-      inner.replaceChildren(...(mobile.matches ? fresh.slice(-1) : fresh));
+      panes().slice(keep).forEach((p) => p.remove());
+      fresh.forEach((p) => inner.appendChild(p));
       layout();
     }
-    const idx = mobile.matches ? panes().length - 1 : Math.min(state?.active ?? panes().length - 1, panes().length - 1);
-    setActive(idx, 'none');
-    requestAnimationFrame(() => scrollToPane(idx, false));
+    updateTitle();
+    setFocus(panes().length - 1);
+    scrollToEnd(false);
   }
+
+  // ---------- hover preview ----------
+
+  let popover = null;
+  let hoverTimer = null;
+  let hoverLink = null;
+
+  function hidePopover() {
+    clearTimeout(hoverTimer);
+    hoverLink = null;
+    if (popover) {
+      const el = popover;
+      popover = null;
+      el.classList.remove('is-visible');
+      setTimeout(() => el.remove(), 150);
+    }
+    document.querySelectorAll('.pane.is-hover-destination').forEach((p) => p.classList.remove('is-hover-destination'));
+  }
+
+  function placePopover(el, link) {
+    const r = link.getBoundingClientRect();
+    const w = 500;
+    const h = 400;
+    const margin = 12;
+    let left = r.left + r.width / 2 - w / 2;
+    left = Math.max(margin, Math.min(left, window.innerWidth - w - margin));
+    let top = r.top - h - 8;
+    if (top < margin) top = r.bottom + 8;
+    top = Math.max(margin, Math.min(top, window.innerHeight - h - margin));
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }
+
+  async function showPopover(link, slug) {
+    let template;
+    try {
+      template = await fetchPane(slug);
+    } catch {
+      return;
+    }
+    if (hoverLink !== link) return;
+    const el = document.createElement('div');
+    el.className = 'popover';
+    el.setAttribute('aria-hidden', 'true');
+    const innerEl = document.createElement('div');
+    innerEl.className = 'popover-inner';
+    const note = template.querySelector('.note');
+    if (note) innerEl.appendChild(document.importNode(note, true));
+    el.appendChild(innerEl);
+    document.body.appendChild(el);
+    placePopover(el, link);
+    popover = el;
+    requestAnimationFrame(() => el.classList.add('is-visible'));
+  }
+
+  inner.addEventListener('pointerover', (e) => {
+    if (mobile.matches || e.pointerType === 'touch') return;
+    const link = e.target.closest('.note a.internal-link[data-slug]');
+    if (!link || link === hoverLink) return;
+    hidePopover();
+    hoverLink = link;
+    const slug = link.dataset.slug;
+    const open = panes().find((p) => p.dataset.slug === slug);
+    if (open) {
+      open.classList.add('is-hover-destination');
+      return;
+    }
+    hoverTimer = setTimeout(() => showPopover(link, slug), 250);
+  });
+
+  inner.addEventListener('pointerout', (e) => {
+    if (!hoverLink) return;
+    const to = e.relatedTarget;
+    if (to && hoverLink.contains(to)) return;
+    if (e.target.closest('a') === hoverLink) hidePopover();
+  });
 
   // ---------- events ----------
 
@@ -198,14 +318,9 @@
     if (!paneEl) return;
     const index = panes().indexOf(paneEl);
 
-    if (e.target.closest('.pane-close')) {
-      closePane(index);
-      return;
-    }
-
     if (e.target.closest('.pane-spine')) {
       scrollToPane(index);
-      setActive(index);
+      setFocus(index);
       return;
     }
 
@@ -214,7 +329,7 @@
 
     if (link.classList.contains('is-unresolved')) {
       e.preventDefault();
-      toast(`The link destination "${link.dataset.unresolved || link.textContent}" does not exist.`);
+      toast(`“${link.dataset.unresolved || link.textContent}” hasn't been written yet.`);
       return;
     }
 
@@ -223,7 +338,7 @@
     if (!slug) return;
     e.preventDefault();
 
-    if (slug === paneEl.dataset.slug && url.hash) {
+    if (slug === paneEl.dataset.slug) {
       const target = findAnchor(paneEl, url.hash);
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
@@ -231,40 +346,41 @@
     openNote(slug, index, url.hash);
   });
 
-  // Clicking anywhere in a pane (not on a link) makes it the active note.
+  // Clicking inside a column makes the graph follow it.
   inner.addEventListener('pointerdown', (e) => {
     const paneEl = e.target.closest('.pane');
-    if (!paneEl || mobile.matches) return;
+    if (!paneEl || mobile.matches || e.target.closest('a')) return;
     const index = panes().indexOf(paneEl);
-    if (index !== active && !e.target.closest('a, button')) setActive(index, 'replace');
+    if (index !== focus) setFocus(index);
   });
 
-  // Never scroll past the point where the last pane sits right after the
-  // spines; beyond it the last pane would slide over them.
+  // Never scroll past the point where the last column sits right after the
+  // spines; beyond it the last column would slide over them.
   stack.addEventListener(
     'scroll',
     () => {
+      hidePopover();
       if (!mobile.matches) {
         const limit = Math.max(0, (panes().length - 1) * (PANE_W - SPINE_W));
         if (stack.scrollLeft > limit) stack.scrollLeft = limit;
       }
-      requestAnimationFrame(updateSquish);
+      updateObscured();
     },
     { passive: true },
   );
+  inner.addEventListener('scroll', hidePopover, { passive: true, capture: true });
   window.addEventListener('resize', layout);
   mobile.addEventListener('change', () => {
     if (mobile.matches) {
-      const keep = panes()[active];
-      panes().forEach((p) => p !== keep && p.remove());
-      layout();
-      setActive(0, 'none');
-    } else {
-      layout();
+      const list = panes();
+      list.slice(0, -1).forEach((p) => p.remove());
     }
+    layout();
+    syncUrl('replace');
+    setFocus(panes().length - 1);
   });
 
-  window.addEventListener('popstate', (e) => restore(e.state));
+  window.addEventListener('popstate', restore);
 
   // ---------- graph ----------
 
@@ -273,7 +389,7 @@
     modal.className = 'graph-modal';
     modal.innerHTML = `
       <div class="graph-modal-box">
-        <h2 class="section-header graph-modal-title">${mode === 'global' ? 'Global graph' : 'Interactive graph'}</h2>
+        <h3 class="graph-heading">${mode === 'global' ? 'All notes' : 'Graph'}</h3>
         <canvas class="graph-canvas"></canvas>
         <div class="graph-controls">
           <button class="graph-btn" type="button" aria-label="Close" title="Close">
@@ -297,10 +413,10 @@
       labelZoom: 0.5,
       onOpen: (slug) => {
         close();
-        openNote(slug, active);
+        openNote(slug, focus);
       },
     });
-    big.setFocus(panes()[active]?.dataset.slug);
+    big.setFocus(panes()[focus]?.dataset.slug);
   }
 
   async function initGraph() {
@@ -312,9 +428,9 @@
     } catch {
       return;
     }
-    graph = new window.NotesGraph(canvas, data, { onOpen: (slug) => openNote(slug, active) });
+    graph = new window.NotesGraph(canvas, data, { onOpen: (slug) => openNote(slug, focus) });
     graph.data = data;
-    graph.setFocus(panes()[active]?.dataset.slug);
+    graph.setFocus(panes()[focus]?.dataset.slug);
 
     document.querySelector('.site-right').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-graph-action]');
@@ -325,11 +441,14 @@
   // ---------- boot ----------
 
   const first = panes()[0];
-  if (first) cache.set(first.dataset.slug, first.cloneNode(true));
+  if (first) cache.set(first.dataset.slug, Promise.resolve(first.cloneNode(true)));
   layout();
-  setActive(0, 'replace-state');
-  if (location.hash && first) {
-    const target = findAnchor(first, location.hash);
+  if (location.search.includes(PARAM)) {
+    restore().then(() => syncUrl('replace'));
+  } else {
+    syncUrl('replace');
+    setFocus(0);
+    const target = first && findAnchor(first, location.hash);
     if (target) target.scrollIntoView({ block: 'start' });
   }
   initGraph();

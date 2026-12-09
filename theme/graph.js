@@ -4,14 +4,15 @@
 //   .setMode('global')    every note and every link
 (() => {
   const COLORS = {
-    node: '#5c5c5c',
-    nodeUnresolved: '#c9c9c9',
-    nodeHover: '#0066cc',
-    link: 'rgba(0, 0, 0, 0.14)',
-    linkHover: 'rgba(0, 102, 204, 0.6)',
-    label: '#222222',
+    node: '#8e8e93',
+    nodeFocus: 'rgb(10, 132, 255)',
+    nodeUnresolved: '#d1d1d6',
+    nodeHover: 'rgb(10, 132, 255)',
+    link: 'rgba(0, 0, 0, 0.1)',
+    linkHover: 'rgba(10, 132, 255, 0.55)',
+    label: '#666666',
   };
-  const FONT = '10px ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, Roboto, Helvetica, Arial, sans-serif';
+  const FONT = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
   class NotesGraph {
     constructor(canvas, data, opts = {}) {
@@ -247,7 +248,8 @@
         const resolved = this.meta.get(n.id).r;
         const dim = hover && n !== hover && !near.has(n.id);
         ctx.globalAlpha = dim ? 0.3 : 1;
-        ctx.fillStyle = n === hover ? COLORS.nodeHover : resolved ? COLORS.node : COLORS.nodeUnresolved;
+        const isFocus = n.id === this.focus && this.mode !== 'global';
+        ctx.fillStyle = n === hover ? COLORS.nodeHover : isFocus ? COLORS.nodeFocus : resolved ? COLORS.node : COLORS.nodeUnresolved;
         ctx.beginPath();
         ctx.arc(n.x, n.y, this.radius(n.id), 0, Math.PI * 2);
         ctx.fill();
@@ -266,7 +268,7 @@
         const [sx, sy] = this.toScreen(n);
         if (sx < -80 || sx > this.w + 80 || sy < -20 || sy > this.h + 20) continue;
         ctx.globalAlpha = dim ? 0.25 : 1;
-        ctx.fillStyle = COLORS.label;
+        ctx.fillStyle = n === hover || (n.id === this.focus && this.mode !== 'global') ? '#000' : COLORS.label;
         const full = this.meta.get(n.id).t;
         const label = n === hover || full.length <= 32 ? full : `${full.slice(0, 30).trimEnd()}…`;
         ctx.fillText(label, sx, sy + this.radius(n.id) * view.k + 3);

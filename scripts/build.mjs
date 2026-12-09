@@ -240,10 +240,64 @@ function renderNote(note) {
 
 for (const note of notes) Object.assign(note, renderNote(note));
 
+function excerpt(note) {
+  const text = note.body
+    .replace(/!?\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a)
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[#*_>`~=-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > 160 ? `${text.slice(0, 157)}…` : text;
+}
+
+// Plain text of a markdown line, used for previews.
+function plainText(line) {
+  return line
+    .replace(/%%[\s\S]*?%%/g, '')
+    .replace(/!?\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a.split('#')[0])
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:[-*+]|\d+[.)]|>|#{1,6})\s+/, '')
+    .replace(/[*_`~]|==/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// For each (source, target) pair, the line of the source that mentions the
+// target: shown under the source's title in the target's backlinks.
+function linkContexts(note) {
+  const contexts = new Map();
+  for (const line of note.body.split(/\r?\n/)) {
+    const mentions = [
+      ...[...line.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g)].map((m) => [m[1], m[2] || m[1]]),
+      ...[...line.matchAll(/\[([^\]]*)\]\(([^)#]+\.md)[^)]*\)/gi)].map((m) => [decodeURIComponent(m[2]), m[1]]),
+    ];
+    if (!mentions.length) continue;
+    const plain = plainText(line);
+    for (const [t, label] of mentions) {
+      const target = byKey.get(key(t.replace(/\.md$/i, '').split('/').pop()));
+      if (target && !contexts.has(target.slug)) contexts.set(target.slug, around(plain, label.trim()));
+    }
+  }
+  return contexts;
+}
+
+// A window of text around the first occurrence of `needle`, cut at word boundaries.
+function around(text, needle, before = 70, after = 150) {
+  const i = Math.max(0, text.indexOf(needle));
+  let start = Math.max(0, i - before);
+  let end = Math.min(text.length, i + needle.length + after);
+  if (start > 0) start = text.indexOf(' ', start) + 1 || start;
+  if (end < text.length) end = text.lastIndexOf(' ', end) > i ? text.lastIndexOf(' ', end) : end;
+  return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
+}
+
 const backlinks = new Map(notes.map((n) => [n.slug, []]));
 for (const note of notes) {
+  const contexts = linkContexts(note);
   for (const target of note.links) {
-    if (target !== note.slug && backlinks.has(target)) backlinks.get(target).push(note);
+    if (target !== note.slug && backlinks.has(target)) {
+      backlinks.get(target).push({ note, context: contexts.get(target) || excerpt(note) });
+    }
   }
 }
 
@@ -264,42 +318,27 @@ const analyticsHead = `    <script async src="https://www.googletagmanager.com/g
       gtag('js', new Date());
     </script>`;
 
-const linkIcon = `<svg class="section-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15l6-6"/><path d="M11 6l.5-.5a4.95 4.95 0 0 1 7 7l-.5.5"/><path d="M13 18l-.5.5a4.95 4.95 0 0 1-7-7l.5-.5"/></svg>`;
-
 function paneHtml(note) {
   const bl = backlinks.get(note.slug);
   const backlinksHtml = bl.length
     ? `
-        <section class="backlinks">
-          <h2 class="section-header">${linkIcon}<span>Links to this page</span></h2>
-          <ul class="backlink-list">
-${bl.map((b) => `            <li><a class="internal-link" href="${BASE}/${b.slug}" data-slug="${b.slug}">${escapeHtml(b.title)}</a></li>`).join('\n')}
-          </ul>
-        </section>`
+          <footer class="note-footer">
+            <h3 class="backlinks-heading">Links to this note</h3>
+            <div class="backlinks">
+${bl.map(({ note: b, context }) => `              <a class="backlink internal-link" href="${BASE}/${b.slug}" data-slug="${b.slug}"><p class="backlink-title">${escapeHtml(b.title)}</p><p class="backlink-preview">${escapeHtml(context)}</p></a>`).join('\n')}
+            </div>
+          </footer>`
     : '';
   return `<article class="pane" data-slug="${note.slug}" data-title="${escapeHtml(note.title)}">
-      <button class="pane-spine" type="button" tabindex="-1" aria-hidden="true">${escapeHtml(note.title)}</button>
+      <div class="pane-spine" aria-hidden="true">${escapeHtml(note.title)}</div>
       <div class="pane-scroll">
         <div class="pane-content">
-          <h1 class="page-title">${escapeHtml(note.title)}</h1>
-          <div class="note-body">
+          <div class="note">
+            <h1 class="note-title">${escapeHtml(note.title)}</h1>
 ${note.html}          </div>${backlinksHtml}
         </div>
       </div>
-      <button class="pane-close" type="button" aria-label="Close page">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
     </article>`;
-}
-
-function excerpt(note) {
-  const text = note.body
-    .replace(/!?\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a)
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[#*_>`~=-]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return text.length > 160 ? `${text.slice(0, 157)}…` : text;
 }
 
 function pageHtml(note) {
@@ -317,35 +356,36 @@ ${analyticsHead}
     <link rel="stylesheet" href="${BASE}/_assets/notes.css?v=${ASSET_VERSION}">
     <script src="${BASE}/_assets/graph.js?v=${ASSET_VERSION}" defer></script>
     <script src="${BASE}/_assets/notes.js?v=${ASSET_VERSION}" defer></script>
+    <script src="/script.js?v=${ASSET_VERSION}" defer></script>
 </head>
 <body>
   <div class="site" data-base="${BASE}" data-graph="${BASE}/_assets/graph.json?v=${ASSET_VERSION}" data-site-name="${SITE_NAME}">
-    <div class="site-main">
       <header class="site-header">
-        <a class="site-header-text" href="${BASE}/${HOME_NOTE}">${SITE_NAME}</a>
+        <a class="site-title" href="${BASE}/${HOME_NOTE}">notes.<span class="scramble">asiliskender</span></a>
       </header>
+    <div class="site-body">
       <div class="stack">
         <div class="stack-inner">
     ${paneHtml(note)}
         </div>
       </div>
-    </div>
-    <aside class="site-right">
-      <div class="graph-outer">
-        <h2 class="section-header"><span>Interactive graph</span></h2>
-        <div class="graph-box">
-          <canvas class="graph-canvas" aria-label="Graph of links around this note"></canvas>
-          <div class="graph-controls">
-            <button class="graph-btn" type="button" data-graph-action="global" aria-label="Global graph" title="Global graph">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15.8"/><path d="M15.8 7.2 13.2 15.8"/></svg>
-            </button>
-            <button class="graph-btn" type="button" data-graph-action="expand" aria-label="Expand graph" title="Expand">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 18 6"/><path d="M9 6h9v9"/></svg>
-            </button>
+      <aside class="site-right">
+        <section class="graph-card">
+          <h3 class="graph-heading">Graph</h3>
+          <div class="graph-box">
+            <canvas class="graph-canvas" aria-label="Graph of links around this note"></canvas>
+            <div class="graph-controls">
+              <button class="graph-btn" type="button" data-graph-action="global" aria-label="Global graph" title="Global graph">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15.8"/><path d="M15.8 7.2 13.2 15.8"/></svg>
+              </button>
+              <button class="graph-btn" type="button" data-graph-action="expand" aria-label="Expand graph" title="Expand">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
-    </aside>
+        </section>
+      </aside>
+    </div>
   </div>
 </body>
 </html>
