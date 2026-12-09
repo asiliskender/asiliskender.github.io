@@ -330,13 +330,18 @@ ${bl.map(({ note: b, context }) => `              <a class="backlink internal-li
             </div>
           </footer>`
     : '';
+  // The landing note ends with the same "← back" link as the now page.
+  const backHtml = note.slug === slugify(HOME_NOTE)
+    ? `
+          <nav class="back-nav"><a href="/">← back</a></nav>`
+    : '';
   return `<article class="pane" data-slug="${note.slug}" data-title="${escapeHtml(note.title)}">
       <div class="pane-spine" aria-hidden="true">${escapeHtml(note.title)}</div>
       <div class="pane-scroll">
         <div class="pane-content">
           <div class="note">
             <h1 class="note-title">${escapeHtml(note.title)}</h1>
-${note.html}          </div>${backlinksHtml}
+${note.html}          </div>${backHtml}${backlinksHtml}
         </div>
       </div>
     </article>`;
