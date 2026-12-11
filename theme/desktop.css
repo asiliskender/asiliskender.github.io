@@ -48,7 +48,9 @@ body {
   font-family: var(--ui-font);
   font-size: 12px;
   color: #000;
-  -webkit-font-smoothing: none;
+  /* Smoothed: crisp pixel text was authentic but hard to read on today's screens. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
 }
 
