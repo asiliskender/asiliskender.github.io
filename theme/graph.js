@@ -3,16 +3,26 @@
 //   .setFocus(slug)       local graph: the note plus everything it links to / from
 //   .setMode('global')    every note and every link
 (() => {
+  // Drawn like a picture in Windows 98 Paint: square nodes in Paint's
+  // palette colours with black outlines, the open note in red, black wires.
   const COLORS = {
-    node: '#8a8a8a',
-    nodeFocus: '#5b3cc4',
-    nodeUnresolved: '#d4d4d4',
-    nodeHover: '#5b3cc4',
-    link: 'rgba(0, 0, 0, 0.1)',
-    linkHover: 'rgba(91, 60, 196, 0.55)',
-    label: '#666666',
+    nodeFocus: '#ff0000',
+    nodeUnresolved: '#ffffff',
+    outline: '#000000',
+    outlineUnresolved: '#808080',
+    link: 'rgba(0, 0, 0, 0.55)',
+    linkHover: '#000000',
+    label: '#000000',
+    labelUnresolved: '#808080',
+    selection: '#000080',
   };
-  const FONT = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  const NODE_COLORS = ['#ffff00', '#00ff00', '#00ffff', '#ff00ff', '#8080ff', '#ff8040', '#00ff80', '#ff0080', '#80ffff', '#0080ff'];
+  const colorOf = (id) => {
+    let h = 0;
+    for (const ch of id) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return NODE_COLORS[h % NODE_COLORS.length];
+  };
+  const FONT = '11px Tahoma, "MS Sans Serif", "Microsoft Sans Serif", Geneva, Verdana, sans-serif';
 
   class NotesGraph {
     constructor(canvas, data, opts = {}) {
@@ -99,19 +109,26 @@
         .filter(([a, b]) => idSet.has(a) && idSet.has(b))
         .map(([a, b]) => [this.state.get(a), this.state.get(b)]);
 
-      // Centre the view on the focused note.
+      // Centre the view on the focused note. With no note focused (the "now"
+      // window) zoom out so the whole garden fits, and zoom back in after.
       if (this.mode !== 'global' && this.focus && this.state.has(this.focus)) {
         this._panTarget = this.state.get(this.focus);
+        if (this._overview) this.view.k = 1;
+        this._overview = false;
       } else {
         this._panTarget = null;
+        if (this.mode !== 'global' && !this._overview) {
+          this.view = { x: 0, y: 0, k: 0.5 };
+          this._overview = true;
+        }
       }
       this.reheat(0.9);
     }
 
     radius(id) {
       const deg = this.adj.get(id)?.size || 0;
-      const base = this.meta.get(id)?.r ? 3.2 + Math.sqrt(deg) * 1.1 : 3;
-      return id === this.focus && this.mode !== 'global' ? Math.max(base, 8) : base;
+      const base = this.meta.get(id)?.r ? 3 + Math.sqrt(deg) * 0.9 : 2.5;
+      return id === this.focus && this.mode !== 'global' ? Math.max(base, 6) : base;
     }
 
     reheat(alpha = 0.5) {
@@ -125,7 +142,8 @@
     _simulate() {
       const nodes = this.nodes;
       const alpha = this.alpha;
-      const global = this.mode === 'global';
+      // With no focused note the layout behaves like the global graph.
+      const global = this.mode === 'global' || !this.focus;
       const repulse = global ? 6000 : 2600;
       const linkLen = global ? 90 : 105;
 
@@ -248,12 +266,13 @@
       for (const n of this.nodes) {
         const resolved = this.meta.get(n.id).r;
         const dim = hover && n !== hover && !near.has(n.id);
-        ctx.globalAlpha = dim ? 0.3 : 1;
+        ctx.globalAlpha = dim ? 0.35 : 1;
         const isFocus = n.id === this.focus && this.mode !== 'global';
-        ctx.fillStyle = n === hover ? COLORS.nodeHover : isFocus ? COLORS.nodeFocus : resolved ? COLORS.node : COLORS.nodeUnresolved;
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, this.radius(n.id), 0, Math.PI * 2);
-        ctx.fill();
+        const r = this.radius(n.id);
+        ctx.fillStyle = isFocus ? COLORS.nodeFocus : resolved ? colorOf(n.id) : COLORS.nodeUnresolved;
+        ctx.fillRect(n.x - r, n.y - r, r * 2, r * 2);
+        ctx.strokeStyle = resolved ? COLORS.outline : COLORS.outlineUnresolved;
+        ctx.strokeRect(n.x - r, n.y - r, r * 2, r * 2);
       }
 
       // Labels are drawn unscaled so they stay crisp and readable.
@@ -268,9 +287,18 @@
         if (!showAll && n !== hover && n.id !== this.focus) continue;
         const [sx, sy] = this.toScreen(n);
         if (sx < -80 || sx > this.w + 80 || sy < -20 || sy > this.h + 20) continue;
-        ctx.globalAlpha = dim ? 0.25 : 1;
-        ctx.fillStyle = n === hover || (n.id === this.focus && this.mode !== 'global') ? '#000' : COLORS.label;
-        ctx.fillText(this._label(n), sx, sy + this.radius(n.id) * view.k + 3);
+        const label = this._label(n);
+        const top = Math.round(sy + this.radius(n.id) * view.k + 3);
+        ctx.globalAlpha = dim ? 0.3 : 1;
+        if (n === hover) {
+          const w = Math.ceil(ctx.measureText(label).width) + 4;
+          ctx.fillStyle = COLORS.selection;
+          ctx.fillRect(Math.round(sx - w / 2), top - 1, w, 14);
+          ctx.fillStyle = '#ffffff';
+        } else {
+          ctx.fillStyle = this.meta.get(n.id).r ? COLORS.label : COLORS.labelUnresolved;
+        }
+        ctx.fillText(label, Math.round(sx), top);
       }
       ctx.restore();
     }

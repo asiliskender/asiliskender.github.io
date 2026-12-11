@@ -1,3 +1,6 @@
+# Every push to main rebuilds the whole site from the vault: each note in
+# notes/, now.md and the attachments become pages of the Windows 98 desktop
+# (scripts/build.mjs), which are then deployed to GitHub Pages.
 name: Build and deploy site
 
 on:
@@ -27,7 +30,7 @@ jobs:
 
       - run: npm ci
 
-      - name: Build site (home, now and notes)
+      - name: Build the Win98 desktop from notes/ and now.md
         run: npm run build
 
       - uses: actions/configure-pages@v5

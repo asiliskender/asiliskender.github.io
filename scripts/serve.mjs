@@ -38,8 +38,10 @@ http
     const urlPath = new URL(req.url, 'http://localhost').pathname;
     const file = resolveFile(urlPath);
     if (!file) {
-      res.writeHead(404, { 'Content-Type': 'text/plain' });
-      res.end('404 Not Found');
+      // Like GitHub Pages: serve the site's own 404.html with a 404 status.
+      const page = resolveFile('/404.html');
+      res.writeHead(404, { 'Content-Type': page ? 'text/html; charset=utf-8' : 'text/plain' });
+      res.end(page ? fs.readFileSync(page) : '404 Not Found');
       return;
     }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream' });

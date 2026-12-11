@@ -2,7 +2,7 @@
   "name": "asiliskender-site",
   "private": true,
   "type": "module",
-  "description": "Builds asiliskender.com: the static home/now pages plus the notes garden compiled from notes/*.md",
+  "description": "Builds asiliskender.com: a Windows 98 desktop where notes/*.md and now.md open as Notepad windows",
   "scripts": {
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
