@@ -1,6 +1,8 @@
 # Every push to main rebuilds the whole site from the vault: each note in
 # notes/, now.md and the attachments become pages of the Windows 98 desktop
-# (scripts/build.mjs), which are then deployed to GitHub Pages.
+# (scripts/build.mjs), which are then deployed to GitHub Pages. If the theme
+# changed since the last release, the new one is then tagged with a semver
+# version and release notes (scripts/release.mjs); notes never get a tag.
 name: Build and deploy site
 
 on:
@@ -48,3 +50,23 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  release:
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the tags and the commits since the last one
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tag and release the theme if it changed
+        run: node scripts/release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
