@@ -531,6 +531,24 @@ const ICONS = {
     '...kkRRRRRRkk...',
     '.....kkkkkk.....',
   ]),
+  dice: pixelSvg([
+    '................',
+    '................',
+    '.....kkkkkkkkk..',
+    '....kssssssskk..',
+    '...kssssssskgk..',
+    '..kkkkkkkkkggk..',
+    '..kwwwwwwwkggk..',
+    '..kwRwwwRwkggk..',
+    '..kwwwwwwwkggk..',
+    '..kwwwRwwwkggk..',
+    '..kwwwwwwwkggk..',
+    '..kwRwwwRwkgk...',
+    '..kwwwwwwwkk....',
+    '..kkkkkkkkk.....',
+    '................',
+    '................',
+  ]),
   paint: pixelSvg([
     '................',
     '......kkkk......',
@@ -709,6 +727,7 @@ ${doc ? `    <script src="/assets/graph.js?v=${ASSET_VERSION}" defer></script>\n
       ${nowDoc ? `<a class="desktop-icon" href="/now/" data-open="${NOW_ID}">${ICONS.notepad}<span class="desktop-icon-label">now</span></a>` : ''}
       <a class="desktop-icon" href="${GITHUB_URL}" target="_blank" rel="noopener">${ICONS.dos}<span class="desktop-icon-label">github</span></a>
       ${doc ? `<button type="button" class="desktop-icon is-graph" data-open=":graph">${ICONS.paint}<span class="desktop-icon-label">graph</span></button>` : ''}
+      <button type="button" class="desktop-icon" data-open=":random" aria-label="Open a random note">${ICONS.dice}<span class="desktop-icon-label">random</span></button>
     </nav>
     <div class="windows">
 ${doc ? `${notepadHtml(doc)}\n${doc.id === NOW_ID ? graphWindowHtml.replace('graph-window is-initial', 'graph-window is-initial is-minimized') : graphWindowHtml}` : windows}

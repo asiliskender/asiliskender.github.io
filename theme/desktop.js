@@ -212,6 +212,19 @@
     return win;
   }
 
+  // The dice on the desktop: a note that has not been in front during this
+  // visit. Once all of them have been, any note without a window will do.
+  const seen = new Set();
+  function openRandom() {
+    const ids = [...document.querySelectorAll('.start-sub a[data-open]')]
+      .map((a) => a.dataset.open)
+      .filter((id) => id !== HOME);
+    const closed = ids.filter((id) => !wins.has(id));
+    const fresh = closed.filter((id) => !seen.has(id));
+    const pool = [fresh, closed, ids.filter((id) => id !== noteFocus)].find((list) => list.length);
+    if (pool) open(pool[Math.floor(Math.random() * pool.length)], { from: wins.get(noteFocus) });
+  }
+
   function scrollToHash(win, hash) {
     if (!hash || hash.length < 2) return;
     const target = win.querySelector(`[id="${CSS.escape(decodeURIComponent(hash.slice(1)))}"]`);
@@ -227,6 +240,7 @@
     }
     if (win.classList.contains('notepad')) {
       noteFocus = win.dataset.id;
+      seen.add(noteFocus);
       syncUrl(win);
       syncGraph();
     }
@@ -562,6 +576,7 @@
     const icon = e.target.closest('.desktop-icon[data-open]');
     if (icon) {
       if (icon.dataset.open === ':graph') return openGraph();
+      if (icon.dataset.open === ':random') return openRandom();
       if (modified(e)) return;
       e.preventDefault();
       open(icon.dataset.open);
