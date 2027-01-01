@@ -90,11 +90,10 @@ const notes = commits.map(({ hash, subject, body }) => {
 const repo = process.env.GITHUB_REPOSITORY || 'asiliskender/asiliskender.github.io';
 notes.push(`**Changes:** https://github.com/${repo}/compare/${last}...${version}`);
 
-const title = commits.length === 1 ? `${version} - ${commits[0].subject}` : version;
 const body = `${notes.join('\n\n')}\n`;
 
-console.log(`${last} -> ${version} (${bump})\n\n${title}\n\n${body}`);
+console.log(`${last} -> ${version} (${bump})\n\n${body}`);
 if (!dryRun) {
   // Creates the tag and the release together.
-  run('gh', ['release', 'create', version, '--target', head, '--title', title, '--notes-file', '-'], { input: body });
+  run('gh', ['release', 'create', version, '--target', head, '--title', version, '--notes-file', '-'], { input: body });
 }
